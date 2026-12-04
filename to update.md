@@ -46,6 +46,15 @@ No push needed. Just run step 4:
 
 ---
 
+**If the live site does not pick up a `.env` change** (for example reset emails still show an old address),
+restart the running copy so it reloads its settings:
+```powershell
+az containerapp revision restart -n packcheck -g packcheck-rg --revision packcheck--latest
+```
+Then wait about a minute. Old reset emails keep their old link, so always test with a new one.
+
+---
+
 ## C. Useful extras
 
 **Live logs (when something breaks on the site)**
