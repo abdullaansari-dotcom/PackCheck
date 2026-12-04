@@ -193,6 +193,8 @@ def _read_photos(imgs: Sequence[np.ndarray], mode: str, info: dict) -> List[Opti
             except Exception as e:  # OCR is the second reader here: never let it sink an AI result
                 if not isinstance(e, (OcrUnavailable, ImportError)):
                     log.exception("OCR failed during hybrid scan")
+                else:
+                    log.warning("OCR unavailable: %s", e)
                 out.append((None, e))
         return out
 

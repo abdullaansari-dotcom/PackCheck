@@ -3,35 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#F3EBDD">
+<meta name="theme-color" content="#E8EFE2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08170E" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/png" href="/static/favicon.png">
 <title>PackCheck: a quiet inspector for every label</title>
 <meta name="description" content="Photograph a product label. PackCheck reads it with AI and OCR, then checks it against the Legal Metrology (Packaged Commodities) Rules, 2011.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>
+try{var _t=localStorage.getItem("packcheck-theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t)}catch(e){}
+</script>
 <style>
 :root{
-  --paper:#F3EBDD; --card:#FBF7EF; --ink:#1B3A4B; --muted:#5F6F76; --hair:#DDD2BE; --soft:#EBE1CE;
-  --gold:#E39A2D; --gold-ink:#B8721A; --navy:#12303F; --on-navy:#F3EBDD;
-  --pass:#1F8A4C; --fail:#B3382E; --review:#B9791A; --na:#7F8A8E; --skip:#566B77;
+  --paper:#E8EFE2; --card:#F4F8F0; --ink:#12301F; --muted:#586E5E; --hair:#C6D5BE; --soft:#DAE6D2;
+  --gold:#E39A2D; --gold-ink:#B8721A; --navy:#0D2A19; --on-navy:#E4EEDF;
+  --pass:#1F8A4C; --fail:#B3382E; --review:#B9791A; --na:#7F8A8E; --skip:#527060;
   --display:"Archivo","Arial Narrow",Impact,system-ui,sans-serif;
   --serif:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif;
   --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
-  --wrap:1180px;
+  --wrap:1180px; --btn:var(--navy);
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --paper:#0E1B22; --card:#14262F; --ink:#EFE6D4; --muted:#9DAAB0; --hair:#27404C; --soft:#12232B;
-    --gold:#F0A94B; --gold-ink:#F0A94B; --navy:#0A141A; --on-navy:#EFE6D4;
-    --pass:#5CC08A; --fail:#EE7A6E; --review:#E3AE4F; --na:#8FA0A6; --skip:#9AB0BC;
+    --paper:#08170E; --card:#0F2618; --ink:#E4EEDF; --muted:#93B09D; --hair:#1F4A32; --soft:#0B1F13;
+    --gold:#F0A94B; --gold-ink:#F0A94B; --navy:#0D2A19; --on-navy:#EFE6D4; --btn:#225C3D;
+    --pass:#7BE0A3; --fail:#EE7A6E; --review:#E3AE4F; --na:#8FA0A6; --skip:#9AB0BC;
   }
 }
 :root[data-theme="dark"]{
-  --paper:#0E1B22; --card:#14262F; --ink:#EFE6D4; --muted:#9DAAB0; --hair:#27404C; --soft:#12232B;
-  --gold:#F0A94B; --gold-ink:#F0A94B; --navy:#0A141A; --on-navy:#EFE6D4;
-  --pass:#5CC08A; --fail:#EE7A6E; --review:#E3AE4F; --na:#8FA0A6; --skip:#9AB0BC;
+  --paper:#08170E; --card:#0F2618; --ink:#E4EEDF; --muted:#93B09D; --hair:#1F4A32; --soft:#0B1F13;
+  --gold:#F0A94B; --gold-ink:#F0A94B; --navy:#0D2A19; --on-navy:#EFE6D4; --btn:#225C3D;
+  --pass:#7BE0A3; --fail:#EE7A6E; --review:#E3AE4F; --na:#8FA0A6; --skip:#9AB0BC;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:76px}
@@ -45,21 +49,60 @@ a{color:inherit}
 
 /* ---------- nav */
 nav.top{position:fixed;top:16px;left:0;right:0;z-index:30;pointer-events:none}
-nav.top .pill{pointer-events:auto;max-width:760px;margin:0 auto;display:flex;align-items:center;gap:6px;background:var(--navy);color:var(--on-navy);border-radius:999px;padding:7px 8px 7px 14px;box-shadow:0 14px 40px -14px rgba(10,20,26,.55);width:calc(100% - 24px)}
+nav.top .pill{pointer-events:auto;max-width:800px;margin:0 auto;display:flex;align-items:center;gap:6px;background:var(--navy);color:var(--on-navy);border-radius:999px;padding:7px 8px 7px 14px;box-shadow:0 14px 40px -14px rgba(3,12,7,.55);width:calc(100% - 24px)}
 .logo{display:flex;align-items:center;text-decoration:none;flex:none}
-.logo span{display:flex;background:#FBF7EF;border-radius:999px;padding:3px 12px 3px 8px;align-items:center}
-.logo img{height:30px;width:auto;display:block;mix-blend-mode:multiply}.logo img.mark{display:none}
-nav.top .links{display:flex;gap:4px;margin-left:auto;align-items:center;font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.logo span{display:flex;background:var(--card);border-radius:999px;padding:4px 12px 4px 8px;align-items:center}
+.logo img{height:26px;width:auto;display:block}
+/* light and dark logos: only the one for the current theme is shown */
+img.th-dark{display:none!important}
+:root[data-theme="dark"] img.th-light{display:none!important}
+:root[data-theme="dark"] img.th-dark{display:block!important}
+:root[data-theme="dark"] .logo span{background:transparent}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) img.th-light{display:none!important}
+  :root:not([data-theme="light"]) img.th-dark{display:block!important}
+  :root:not([data-theme="light"]) .logo span{background:transparent}
+}
+nav.top .links{display:flex;gap:4px;margin-left:auto;align-items:center;white-space:nowrap;font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase}
 nav.top .links a{text-decoration:none;color:color-mix(in srgb,var(--on-navy) 75%,transparent);padding:8px 12px;border-radius:999px;transition:color .2s,background .2s}
 nav.top .links a:hover,nav.top .links a.on{color:var(--on-navy);background:rgba(255,255,255,.08)}
 nav.top .links a.cta-pill{background:var(--gold);color:#1B1305;margin-left:6px;padding:9px 16px}
 nav.top .links a.cta-pill:hover{background:#F2B25A;color:#1B1305}
-.btn{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--navy);background:var(--navy);color:var(--on-navy);padding:12px 22px;border-radius:999px;font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;text-decoration:none;cursor:pointer;transition:transform .2s,background .2s,color .2s,border-color .2s}
+.theme-btn{flex:none;width:34px;height:34px;border-radius:999px;border:0;background:rgba(255,255,255,.08);color:var(--on-navy);cursor:pointer;display:grid;place-items:center;margin-left:4px;font-size:15px;line-height:1}
+.theme-btn:hover{background:rgba(255,255,255,.18)}
+.acct-btn{flex:none;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:var(--on-navy);cursor:pointer;font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:9px 14px;margin-left:4px;white-space:nowrap}
+.acct-btn:hover{background:rgba(255,255,255,.2)}
+.acct-btn[hidden]{display:none}
+dialog.authdlg{border:1px solid var(--hair);border-radius:18px;background:var(--card);color:var(--ink);padding:24px;width:min(380px,calc(100% - 32px))}
+dialog.authdlg::backdrop{background:rgba(3,12,7,.55)}
+dialog.authdlg h3{margin:0 0 6px;font:800 22px var(--display)}
+dialog.authdlg p{margin:0 0 14px;color:var(--muted);font-size:13px}
+dialog.authdlg input{width:100%;margin:0 0 10px;padding:11px 12px;border:1px solid var(--hair);border-radius:10px;background:var(--paper);color:var(--ink);font:14px var(--sans)}
+dialog.authdlg .pw{position:relative;margin:0 0 10px}
+dialog.authdlg .pw input{margin:0;padding-right:64px}
+dialog.authdlg .pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--muted);cursor:pointer;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:6px 8px}
+dialog.authdlg .pw button:hover{color:var(--gold-ink)}
+dialog.authdlg .row{display:flex;gap:8px}dialog.authdlg .row button{flex:1;padding:10px 12px;font-size:11px}
+dialog.authdlg .err{color:var(--fail);font-size:13px;min-height:18px;margin:0 0 8px}
+dialog.authdlg .close{background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:0;margin-left:auto}
+dialog.authdlg input::placeholder{color:var(--muted);opacity:.65}
+dialog.authdlg #aEmail::placeholder{font-size:13px}
+dialog.authdlg .err:empty{display:none}
+dialog.authdlg .ok{color:var(--muted);font-size:13px;margin:0 0 8px}dialog.authdlg .ok:empty{display:none}
+dialog.authdlg .links{display:flex;gap:14px;align-items:center;margin-top:12px;font-size:13px}
+dialog.authdlg .links a{color:var(--muted);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+dialog.authdlg .links a:hover{color:var(--gold-ink)}
+dialog.authdlg[data-mode=login] :is(.m-signup,.m-forgot,.m-reset):not(.m-login),
+dialog.authdlg[data-mode=signup] :is(.m-login,.m-forgot,.m-reset):not(.m-signup),
+dialog.authdlg[data-mode=forgot] :is(.m-login,.m-signup,.m-reset):not(.m-forgot),
+dialog.authdlg[data-mode=reset] :is(.m-login,.m-signup,.m-forgot):not(.m-reset){display:none}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--btn);background:var(--btn);color:var(--on-navy);padding:12px 22px;border-radius:999px;font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;text-decoration:none;cursor:pointer;transition:transform .2s,background .2s,color .2s,border-color .2s}
 .btn:hover{background:var(--gold);border-color:var(--gold);color:#1B1305;transform:translateY(-2px)}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--ink)}
 .btn.ghost:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .btn:disabled{opacity:.5;cursor:wait;transform:none}
-@media(max-width:760px){nav.top .links a:not(.cta-pill){display:none}.logo img.full{display:none}.logo img.mark{display:block;height:24px}}
+@media(min-width:801px){:root nav.top .logo img.mark{display:none!important}}
+@media(max-width:800px){nav.top .links a:not(.cta-pill){display:none}:root nav.top .logo img.full{display:none!important}.logo span{padding:4px 8px}}
 
 /* ---------- hero */
 .hero{padding:132px 0 80px;border-bottom:1px solid var(--hair);position:relative;overflow:hidden}
@@ -81,14 +124,14 @@ h1.display em{font-style:normal;color:var(--gold)}
 /* hero art: a viewfinder ring around a label, tilts with the pointer */
 .hero-art{position:relative;width:100%;max-width:460px;aspect-ratio:1;margin-left:auto;perspective:900px}
 .stage{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .25s ease-out}
-.ring{position:absolute;inset:2%;border-radius:50%;background:conic-gradient(from 210deg,#0E1B22,#2A4757 18%,#0E1B22 36%,#E39A2D 52%,#F6C77A 58%,#0E1B22 72%,#1E3745 100%);box-shadow:0 40px 70px -30px rgba(10,20,26,.6);-webkit-mask:radial-gradient(circle,transparent 63%,#000 64%);mask:radial-gradient(circle,transparent 63%,#000 64%)}
+.ring{position:absolute;inset:2%;border-radius:50%;background:conic-gradient(from 210deg,#08170E,#2F6B47 18%,#08170E 36%,#E39A2D 52%,#F6C77A 58%,#08170E 72%,#1F4A32 100%);box-shadow:0 40px 70px -30px rgba(3,12,7,.65);-webkit-mask:radial-gradient(circle,transparent 63%,#000 64%);mask:radial-gradient(circle,transparent 63%,#000 64%)}
 .ring:after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 30% 22%,rgba(255,255,255,.28),transparent 40%)}
 .corners i{position:absolute;width:44px;height:44px;border:5px solid var(--ink);border-radius:10px}
 .corners i:nth-child(1){left:10%;top:10%;border-right:0;border-bottom:0}
 .corners i:nth-child(2){right:10%;top:10%;border-left:0;border-bottom:0}
 .corners i:nth-child(3){left:10%;bottom:10%;border-right:0;border-top:0}
 .corners i:nth-child(4){right:10%;bottom:10%;border-left:0;border-top:0}
-.hero-art .sheet{position:absolute;left:25%;right:25%;top:17%;bottom:17%;background:var(--card);border:1px solid var(--hair);border-radius:8px;padding:18px 16px;box-shadow:0 24px 50px -24px rgba(10,20,26,.5);transform:rotate(-3deg) translateZ(30px);overflow:hidden}
+.hero-art .sheet{position:absolute;left:25%;right:25%;top:17%;bottom:17%;background:var(--card);border:1px solid var(--hair);border-radius:8px;padding:18px 16px;box-shadow:0 24px 50px -24px rgba(3,12,7,.5);transform:rotate(-3deg) translateZ(30px);overflow:hidden}
 .sheet .row{height:6px;border-radius:4px;background:var(--soft);margin:0 0 9px}
 .sheet .row.b{background:var(--ink);height:9px;margin-bottom:13px}
 .sheet .row.g{background:color-mix(in srgb,var(--gold) 70%,transparent)}
@@ -183,6 +226,12 @@ textarea{min-height:170px;resize:vertical;font:13px var(--mono)}
 .dot.on{background:var(--pass)}
 .go{width:100%;justify-content:center;margin-top:24px;padding:13px 20px;font-size:15px}
 .linkbtn{background:none;border:0;padding:6px 0 0;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--gold-ink);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.acct{margin-top:22px;border-top:1px solid var(--hair);padding-top:14px;font-size:13px}
+.acct p{margin:0 0 8px;color:var(--muted)}
+.acct input{width:100%;margin:0 0 8px;padding:10px 12px;border:1px solid var(--hair);border-radius:10px;background:var(--card);color:var(--ink);font:14px var(--sans)}
+.acct .row{display:flex;gap:8px}.acct .row button{flex:1;padding:9px 12px;font-size:11px}
+.acct .err{color:var(--fail);margin:0 0 8px}
+.acct a{color:var(--gold-ink);cursor:pointer}
 .hist{margin-top:22px}
 .hist button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--hair);padding:9px 0;font:13px var(--sans);color:var(--ink);cursor:pointer}
 .hist button:hover{color:var(--gold-ink)}
@@ -269,7 +318,7 @@ footer .cols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:32px}
 footer h5{margin:0 0 12px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 footer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px}
 footer a{text-decoration:none;color:var(--ink)}footer a:hover{color:var(--gold-ink)}
-footer .big{margin:0 0 12px}footer .big img{height:54px;width:auto;display:block;mix-blend-mode:multiply;background:#fff;border-radius:10px;padding:4px 10px}
+footer .big{margin:0 0 14px}footer .big img{height:44px;width:auto;display:block}
 footer p{color:var(--muted);font-size:14px;margin:0;max-width:22em}
 footer .legal{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:48px;padding-top:20px;border-top:1px solid var(--hair);font-size:13px;color:var(--muted)}
 @media(max-width:760px){footer .cols{grid-template-columns:1fr 1fr}}
@@ -278,13 +327,35 @@ footer .legal{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;
 <body>
 <nav class="top" aria-label="Main">
   <div class="pill">
-    <a class="logo" href="#top" aria-label="PackCheck home"><span><img class="full" src="/static/logo.png" alt="PackCheck"><img class="mark" src="/static/logo-mark.png" alt="" aria-hidden="true"></span></a>
+    <a class="logo" href="#top" aria-label="PackCheck home"><span><img class="full th-light" src="/static/logo-light.png" alt="PackCheck"><img class="full th-dark" src="/static/logo-dark.png" alt="PackCheck"><img class="mark th-light" src="/static/logo-mark-light.png" alt="" aria-hidden="true"><img class="mark th-dark" src="/static/logo-mark-dark.png" alt="" aria-hidden="true"></span></a>
     <div class="links">
       <a href="#problem">Problem</a><a href="#how">How</a><a href="#rules">Rules</a><a href="#principles">Principles</a>
       <a class="cta-pill" href="#scan">Check a label</a>
     </div>
+    <button class="acct-btn" id="navAcct" type="button" hidden>Log in</button>
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="Switch colour theme" title="Switch light / dark"></button>
   </div>
 </nav>
+
+<dialog class="authdlg" id="authDlg" data-mode="login">
+  <h3 id="aTitle">Log in</h3>
+  <p id="aLede">Keep your last 10 checks. Using the checker without an account still works; it just isn’t saved.</p>
+  <input id="aPhone" class="m-login m-signup" type="tel" placeholder="Mobile number (10 digits)" autocomplete="username">
+  <input id="aWho" class="m-forgot" type="text" placeholder="Mobile number or recovery email" autocomplete="username">
+  <div class="pw m-login m-signup m-reset"><input id="aPass" type="password" placeholder="Password (8+ characters)" autocomplete="current-password"><button id="aShow" type="button" aria-label="Show password" aria-pressed="false">Show</button></div>
+  <input id="aEmail" class="m-signup" type="email" placeholder="Email (optional) · if you forget your password" autocomplete="email">
+  <div class="err" id="acctErr" role="alert"></div>
+  <div class="ok" id="acctOk" role="status"></div>
+  <div class="row">
+    <button class="btn" id="aGo" type="button">Log in</button>
+    <button class="btn ghost m-login" id="aToSignup" type="button">Sign up</button>
+  </div>
+  <div class="links">
+    <a class="m-login" id="aForgot" href="#" hidden>Forgot password?</a>
+    <a class="m-signup m-forgot" id="aToLogin" href="#">Back to log in</a>
+    <button class="close" id="aClose" type="button">Cancel</button>
+  </div>
+</dialog>
 
 <header class="hero" id="top">
   <div class="wrap grid">
@@ -327,7 +398,7 @@ footer .legal{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;
     <div class="timeline">
       <div class="step"><span class="mono">Step 01</span><h3>Photo</h3><p>One picture of the back of the pack, plus the front if it has details. No forms to fill.</p></div>
       <div class="step"><span class="mono">Step 02</span><h3>AI reading</h3><p>A vision model transcribes what is printed, line by line.</p></div>
-      <div class="step"><span class="mono">Step 03</span><h3>OCR second opinion</h3><p>EasyOCR reads it independently and supplies positions.</p></div>
+      <div class="step"><span class="mono">Step 03</span><h3>OCR second opinion</h3><p>OCR reads it independently and supplies positions.</p></div>
       <div class="step"><span class="mono">Step 04</span><h3>Cross-check</h3><p>Where the two readers disagree on a number, it is flagged.</p></div>
       <div class="step"><span class="mono">Step 05</span><h3>Rules engine</h3><p>Plain code, not a model, applies each clause.</p></div>
       <div class="step"><span class="mono">Step 06</span><h3>Verdict</h3><p>Each finding cites its rule. Doubts go to review.</p></div>
@@ -360,7 +431,7 @@ footer .legal{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;
       </div>
     </div>
     <div class="steps">
-      <article><span class="n">01 / 03</span><h3>Read</h3><p>The vision model transcribes the label exactly as printed, never correcting or completing it. EasyOCR runs alongside it on the same photo.</p><div class="pills"><span>Claude or Gemini</span><span>EasyOCR</span><span>English + Hindi</span></div></article>
+      <article><span class="n">01 / 03</span><h3>Read</h3><p>The vision model transcribes the label exactly as printed, never correcting or completing it. OCR runs alongside it on the same photo.</p><div class="pills"><span>Claude or Gemini</span><span>OCR</span><span>English + Hindi</span></div></article>
       <article><span class="n">02 / 03</span><h3>Reconcile</h3><p>The AI text is placed onto the OCR boxes. If the two readers see different numbers on a line, that line is flagged and shown side by side.</p><div class="pills"><span>Layout regions</span><span>Disagreement flags</span><span>Category hint</span></div></article>
       <article><span class="n">03 / 03</span><h3>Judge</h3><p>Exemptions first, then each rule in turn. Every finding names its clause, shows its evidence, and says how sure it is.</p><div class="pills"><span>Rule 26</span><span>Rules 5 to 9</span><span>Open legal questions</span></div></article>
     </div>
@@ -423,6 +494,7 @@ footer .legal{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;
         </select>
         <p class="hint">“Detect automatically” uses the label text and the AI reader’s view. Categories that grant an exemption are never guessed: pick them yourself.</p>
         <button class="btn go" id="go">Check label</button>
+        <div class="acct" id="acct"></div>
         <div class="hist" id="hist"></div>
       </section>
 
@@ -461,7 +533,7 @@ footer .legal{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;
 <footer>
   <div class="wrap">
     <div class="cols">
-      <div><div class="big"><img src="/static/logo.png" alt="PackCheck"></div><p>A quiet inspector for every label. Built for Smart India Hackathon 2026, problem statement SIH26034.</p></div>
+      <div><div class="big"><img class="th-light" src="/static/logo-light.png" alt="PackCheck"><img class="th-dark" src="/static/logo-dark.png" alt="PackCheck"></div><p>A quiet inspector for every label. Built for Smart India Hackathon 2026, problem statement SIH26034.</p></div>
       <div><h5>Product</h5><ul><li><a href="#scan">Scanner</a></li><li><a href="#how">How it reads</a></li><li><a href="#rules">Rulebook</a></li></ul></div>
       <div><h5>Developers</h5><ul><li><a href="/docs">API docs</a></li><li><a href="/api/rules">Rules JSON</a></li><li><a href="/health">Service status</a></li></ul></div>
       <div><h5>Team</h5><ul><li>Abdulla Ansari (lead)</li><li>Abhishek Gadiya</li><li>Abhijit Kumar Singh</li><li>Aayush Aaditya</li></ul></div>
@@ -542,7 +614,7 @@ function readerBlock(r){
     ? `<div class="reader"><h4><span class="dot on"></span>AI reader</h4><p>${esc(PROVIDER[ai.provider]||ai.provider)} · ${esc(ai.model)}</p><small>${ai.line_count} lines transcribed${ai.legible===false?", photo marked hard to read":""}</small></div>`
     : `<div class="reader"><h4><span class="dot"></span>AI reader</h4><p>Not used</p><small>${esc(ai.error || "OCR only")}</small></div>`;
   const ocrCard = hasOCR
-    ? `<div class="reader"><h4><span class="dot on"></span>OCR reader</h4><p>${esc((o.engines||[]).filter(e=>!String(e).startsWith("vision:")).join(", ") || "EasyOCR")}</p><small>${o.mean_token_confidence!=null?`mean confidence ${pct(o.mean_token_confidence)}`:""}</small></div>`
+    ? `<div class="reader"><h4><span class="dot on"></span>OCR reader</h4><p title="${esc((o.engines||[]).filter(e=>!String(e).startsWith("vision:")).join(", "))}">OCR</p><small>${o.mean_token_confidence!=null?`mean confidence ${pct(o.mean_token_confidence)}`:""}</small></div>`
     : `<div class="reader"><h4><span class="dot"></span>OCR reader</h4><p>Not used</p><small>${info.mode==="ai"?"AI-only mode":"unavailable"}: position checks are limited</small></div>`;
   const agree = (hasAI && hasOCR)
     ? `<div class="reader"><h4><span class="dot ${dis.length?"":"on"}"></span>Agreement</h4><p>${dis.length ? `${dis.length} line${dis.length>1?"s":""} differ` : "No number conflicts"}</p><small>${fu.grounded||0} of ${fu.ai_lines||0} lines matched to a photo position</small></div>` : "";
@@ -595,6 +667,7 @@ function render(r){
       ${extra ? `<div class="fact"><span class="mono">Not assessed</span><b>${esc(extra)}</b></div>`:""}
     </div>
     ${c.evidence && c.evidence.length && c.source!=="user" ? `<p class="hint">Category evidence: ${esc(c.evidence.join(", "))}</p>`:""}
+    ${c.notice ? `<div class="warn">${esc(c.notice)}</div>`:""}
     ${readerBlock(r)}
     ${f.map((x,i) => `
       <div class="field ${x.status}"><span class="idx">${String(i+1).padStart(2,"0")}</span><div>
@@ -618,7 +691,10 @@ function render(r){
   $("#out").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block:"start"});
 }
 
+function token(){ try { return localStorage.getItem("packcheck-token") || ""; } catch { return ""; } }
 async function call(url, opts){
+  opts = opts || {};
+  if (token()) opts.headers = Object.assign({}, opts.headers, {Authorization: "Bearer " + token()});
   const res = await fetch(url, opts);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.detail || `Request failed (${res.status})`);
@@ -649,16 +725,91 @@ $("#go").onclick = async () => {
   finally { btn.disabled = false; btn.textContent = "Check label"; }
 };
 
+function setSession(t, phone){
+  try { t ? (localStorage.setItem("packcheck-token", t), localStorage.setItem("packcheck-phone", phone)) :
+    (localStorage.removeItem("packcheck-token"), localStorage.removeItem("packcheck-phone")); } catch {}
+  loadHistory();
+}
+let resetOn = false, resetToken = "";
+const AUTH_MODES = {
+  login:  {title: "Log in", go: "Log in", lede: "Keep your last 10 checks. Using the checker without an account still works; it just isn’t saved."},
+  signup: {title: "Create an account", go: "Sign up", lede: "Your phone number and a password are enough. The email is optional and only used to reset a forgotten password."},
+  forgot: {title: "Forgot password", go: "Send reset link", lede: "Enter your mobile number or recovery email. We’ll email a link to set a new password."},
+  reset:  {title: "Set a new password", go: "Save new password", lede: "Choose a new password for your account (8+ characters)."}
+};
+function authMode(m){
+  const d = $("#authDlg"), c = AUTH_MODES[m];
+  d.dataset.mode = m; $("#aTitle").textContent = c.title; $("#aLede").textContent = c.lede; $("#aGo").textContent = c.go;
+  $("#aGo").disabled = false; $("#acctErr").textContent = ""; $("#acctOk").textContent = "";
+  $("#aForgot").hidden = !resetOn;
+  $("#aPass").autocomplete = m === "login" ? "current-password" : "new-password";
+  $("#aPass").placeholder = m === "reset" ? "New password (8+ characters)" : "Password (8+ characters)";
+  const first = {login: "#aPhone", signup: "#aPhone", forgot: "#aWho", reset: "#aPass"}[m];
+  if (d.open) $(first).focus();
+}
+async function authSend(){
+  const m = $("#authDlg").dataset.mode, err = $("#acctErr"), ok = $("#acctOk"), go = $("#aGo");
+  err.textContent = ""; ok.textContent = ""; go.disabled = true;
+  const post = (url, body) => call(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  try {
+    if (m === "forgot") {
+      if (!$("#aWho").value.trim()) throw new Error("Enter your mobile number or recovery email.");
+      ok.textContent = (await post("/api/auth/forgot", {who: $("#aWho").value})).message;
+      return;
+    }
+    let r;
+    if (m === "reset") r = await post("/api/auth/reset", {token: resetToken, password: $("#aPass").value});
+    else r = await post("/api/auth/" + m, {phone: $("#aPhone").value, password: $("#aPass").value,
+                                         email: m === "signup" ? ($("#aEmail").value.trim() || null) : null});
+    $("#aPass").value = ""; $("#aEmail").value = "";
+    if (m === "reset") { resetToken = ""; history.replaceState(null, "", location.pathname + location.hash); }
+    $("#authDlg").close();
+    setSession(r.token, r.phone);
+  } catch (e) { err.textContent = e.message; }
+  finally { go.disabled = false; }
+}
+function openAuth(mode){ const d = $("#authDlg"); authMode(typeof mode === "string" ? mode : "login"); if (!d.open) d.showModal(); authMode(d.dataset.mode); }
+$("#aGo").onclick = authSend;
+$("#aToSignup").onclick = () => authMode("signup");
+$("#aToLogin").onclick = e => { e.preventDefault(); authMode("login"); };
+$("#aForgot").onclick = e => { e.preventDefault(); $("#aWho").value = $("#aPhone").value; authMode("forgot"); };
+$("#aShow").onclick = () => { const i = $("#aPass"), show = i.type === "password";
+  i.type = show ? "text" : "password"; $("#aShow").textContent = show ? "Hide" : "Show";
+  $("#aShow").setAttribute("aria-pressed", String(show)); $("#aShow").setAttribute("aria-label", show ? "Hide password" : "Show password"); i.focus(); };
+$("#aClose").onclick = () => $("#authDlg").close();
+$("#authDlg").addEventListener("close", () => { $("#aPass").type = "password"; $("#aShow").textContent = "Show"; $("#aShow").setAttribute("aria-pressed", "false"); });
+$("#authDlg").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); authSend(); } });
+(async () => {
+  try { resetOn = !!(await call("/api/auth/me")).reset; $("#aForgot").hidden = !resetOn; } catch {}
+  const t = new URLSearchParams(location.search).get("reset");
+  if (t) { resetToken = t; openAuth("reset"); }
+})();
 async function loadHistory(){
   try {
-    const h = await call("/api/history?limit=8");
-    if (!h.enabled || !h.scans.length) { $("#hist").innerHTML = ""; return; }
+    const h = await call("/api/history");
+    const acct = $("#acct");
+    const nb = $("#navAcct");
+    if (!h.enabled) { acct.innerHTML = ""; $("#hist").innerHTML = ""; nb.hidden = true; return; }
+    nb.hidden = false;
+    if (!h.signed_in) {
+      if (token()) setSessionQuiet();
+      nb.textContent = "Log in"; nb.title = "Log in or sign up"; nb.onclick = openAuth;
+      acct.innerHTML = `<p>Log in to keep your last 10 checks. Checking a label without logging in works too; it just isn’t saved. <a id="aOpen">Log in / Sign up</a></p>`;
+      $("#aOpen").onclick = openAuth;
+      $("#hist").innerHTML = ""; return;
+    }
+    let ph = ""; try { ph = localStorage.getItem("packcheck-phone") || ""; } catch {}
+    nb.textContent = "Log out"; nb.title = ph ? "Signed in as " + ph : "Signed in"; nb.onclick = () => setSession("", "");
+    acct.innerHTML = `<p>Signed in${ph ? " as " + esc(ph) : ""}. Your last 10 checks are saved. <a id="aOut">Log out</a></p>`;
+    $("#aOut").onclick = () => setSession("", "");
+    if (!h.scans.length) { $("#hist").innerHTML = `<label class="f">Recent checks</label><p class="hint">Nothing yet. Your next check will appear here.</p>`; return; }
     $("#hist").innerHTML = `<label class="f">Recent checks</label>` + h.scans.map(s =>
       `<button data-id="${esc(s.id)}">${esc(STAMP[s.verdict])}: ${esc(s.category)}, ${new Date(s.created_at).toLocaleString()}</button>`).join("");
     $("#hist").querySelectorAll("button").forEach(b => b.onclick = async () => {
       try { render(await call("/api/scans/" + b.dataset.id)); } catch(e){ showError(e.message); } });
   } catch {}
 }
+function setSessionQuiet(){ try { localStorage.removeItem("packcheck-token"); } catch {} }
 
 $("#aiTest").onclick = async () => {
   const out = $("#aiTestOut"); out.textContent = "Testing…";
@@ -731,6 +882,18 @@ function readerStatus(){
     secs.forEach((sc,i) => { if (sc && sc.offsetTop <= y) cur = i; });
     links.forEach((a,i) => a.classList.toggle("on", i === cur));
   }, {passive:true});
+})();
+</script>
+<script>
+(function(){
+  var btn=document.getElementById("themeBtn"),root=document.documentElement;
+  function current(){var t=root.getAttribute("data-theme");if(t)return t;
+    return window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}
+  function paint(){var d=current()==="dark";btn.textContent=d?"\u2600":"\u263E";
+    btn.setAttribute("aria-label",d?"Switch to light theme":"Switch to dark theme")}
+  btn.addEventListener("click",function(){var n=current()==="dark"?"light":"dark";
+    root.setAttribute("data-theme",n);try{localStorage.setItem("packcheck-theme",n)}catch(e){}paint()});
+  paint();
 })();
 </script>
 </body>

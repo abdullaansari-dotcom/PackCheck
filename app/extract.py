@@ -364,7 +364,7 @@ def find_mrp(lab: LabelText) -> Mrp:
 # ---------------------------------------------------------------- manufacturer / entity / address
 MFR_RE = re.compile(
     r"\b(?:(?:manufactured|mfd?\.?|mfg\.?|packed|pkd\.?|produced|made)\s*(?:and|&|/)?\s*"
-    r"(?:(?:marketed|distributed|packed|packaged)\s*)?(?:by|at)\b|(?:manufacturer|packer|packaged\s*by)\s*[:\-])"
+    r"(?:(?:marketed|distributed|packed|packaged)\s*)?(?:in\s+[A-Za-z][A-Za-z ]{1,20}?\s+)?(?:by|at)\b|(?:manufacturer|packer|packaged\s*by)\s*[:\-])"
     r"|निर्माता|द्वारा\s*निर्मित",
     re.I,
 )
@@ -495,7 +495,7 @@ def find_entity_name(lab: LabelText, exclude: Sequence[Tuple[int, int]] = ()) ->
         es = lab.span_of_line(j)[1]
         name = " ".join(t[s:es].split())
         name_clean = re.sub(r"\b(?:tm|®|™)\b", "", name, flags=re.I).strip(" ,.-")
-        name_clean = re.sub(r"^(?:(?:regd|registered|reg)\.?\s*)?(?:office|offc)\s*[:\-]\s*", "", name_clean, flags=re.I)
+        name_clean = clean_business_name(name_clean)
         ev, score = [], 0.0
         alpha = [c for c in name_clean if c.isalpha()]
         if alpha and sum(c.isupper() for c in alpha) / len(alpha) > 0.8 and len(name_clean.split()) <= 6:
@@ -524,15 +524,41 @@ def find_entity_name(lab: LabelText, exclude: Sequence[Tuple[int, int]] = ()) ->
     return cands[0][1]
 
 
+ADDRESS_LABEL_PREFIX_RE = re.compile(
+    r"^\s*(?:(?:regd|registered|reg|corp|corporate|head|mfg|works?|factory|admin)\.?\s*)*"
+    r"(?:office|offc|ofc|address|addr|add)\b\.?\s*[:\-]?\s*", re.I)
+
+
+def clean_business_name(name: str) -> str:
+    """Drop an address-label prefix ('Regd. Office:', 'Address:') and stray punctuation from a business name."""
+    name = ADDRESS_LABEL_PREFIX_RE.sub("", name or "")
+    return " ".join(name.split()).strip(" ,.-:;")
+
+
 def _name_at_address_start(lab: LabelText, addr: "Address") -> Optional[Entity]:
     """'Hillgrove Tea Co., Plot 4, ...': a business name written as the first part of the address."""
     t = lab.text
     s = addr.hit.start
     m = re.match(r"\s*([^,\d\n]{3,60}?),", t[s:addr.hit.end])
     if m and BUSINESS_SUFFIX.search(m.group(1)) and not ADDRESS_WORDS.search(m.group(1)):
-        name = " ".join(m.group(1).split())
+        name = clean_business_name(m.group(1))
         return Entity(name, lab.hit(s + m.start(1), s + m.end(1)), ["business-name word at the start of the address"])
     return None
+
+
+def _name_after(lab: LabelText, anchor: "re.Match") -> Optional[Entity]:
+    """The business named right after 'Manufactured by:' (same line, or the next line)."""
+    t = lab.text
+    rest_start = anchor.end()
+    m = re.match(r"[\s:.\-]*(?P<name>[^\n,;]{3,80})", t[rest_start:rest_start + 160])
+    if not m:
+        return None
+    name = clean_business_name(m.group("name"))
+    letters = [c for c in name if c.isalpha()]
+    if len(letters) < 4 or re.search(r"\d{3,}", name) or PIN_RE.search(name) or EMAIL_RE.search(name):
+        return None
+    s = rest_start + m.start("name")
+    return Entity(name, lab.hit(s, s + len(m.group("name"))), ["named right after the 'Manufactured / Packed / Imported by' wording"])
 
 
 def find_manufacturer(lab: LabelText) -> Manufacturer:
@@ -561,7 +587,7 @@ def find_manufacturer(lab: LabelText) -> Manufacturer:
     role = "manufacturer" if mfr else ("importer" if imp else "marketer")
     if mfr and re.match(r"(?i)pack|pkd", mfr.group(0)):
         role = "packer"
-    return Manufacturer(bool(mfr), bool(imp), bool(mkt), bool(pin), hit, role, None, addr)
+    return Manufacturer(bool(mfr), bool(imp), bool(mkt), bool(pin), hit, role, _name_after(lab, anchor), addr)
 
 
 # ---------------------------------------------------------------- generic name
@@ -601,8 +627,9 @@ def ai_net_quantity(lab: LabelText, current: "NetQty", snippet: str) -> "NetQty"
     q = find_net_quantity(LabelText.from_text(lab.text[span[0]:span[1]]))
     if q.kind == "none" or q.hit is None:
         return current
+    if current.kind != "none" and not q.labelled:
+        return current  # the quote is no better than what the finder already had
     q.hit = lab.hit(span[0] + q.hit.start, span[0] + q.hit.end)
-    q.labelled = True
     return q
 
 
@@ -709,6 +736,7 @@ DATE_NUM_RE = re.compile(
 )
 # full numeric dates printed as dd.mm.yy / dd/mm/yyyy (e.g. batch stamps "10.09.26"): they contain the month and year
 DATE_FULL_RE = re.compile(r"(?<![\d./\-])(?:0?[1-9]|[12]\d|3[01])\s?[./\-]\s?(?:0?[1-9]|1[0-2])\s?[./\-]\s?(?:20\d{2}|\d{2})(?![\d/A-Za-z])")
+NOT_A_DATE_CONTEXT_RE = re.compile(r"\b(?:iqvia|audit|mat|edition|copyright|survey|study|report|source|estimates?|data)\b|©", re.I)
 EXPIRY_KW_RE = re.compile(r"(?:exp\w*|best\s*before|use\s*(?:by|before))\W{0,12}$", re.I)
 MFG_KW_RE = re.compile(
     r"(?:mfg|mfd|manufactur\w*|pkd|pack\w*|month\s*(?:&|and)\s*year|date\s*of\s*(?:mfg|manufacture|packing))\b(?:\W|date|dt|of|on)*$",
@@ -738,6 +766,8 @@ def find_mfg_date(lab: LabelText) -> MfgDate:
             if re.search(r"\d/\d+[A-Za-z]", ctx):
                 continue
             before = t[max(0, m.start() - 28): m.start()]
+            if NOT_A_DATE_CONTEXT_RE.search(t[max(0, m.start() - 45): m.start()]):
+                continue  # "IQVIA ... Medical Audit MAT Jun'23": a source note, not a manufacture date
             cands.append((m, bool(EXPIRY_KW_RE.search(before)), bool(MFG_KW_RE.search(before))))
     good = sorted((c for c in cands if not c[1]), key=lambda c: (not c[2], c[0].start()))
     if good:

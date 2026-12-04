@@ -324,14 +324,17 @@ def check_manufacturer(ctx: Ctx) -> FieldResult:
 def check_generic_name(ctx: Ctx) -> FieldResult:
     exclude = [(ctx.entity.hit.start, ctx.entity.hit.end)] if ctx.entity else []
     g = find_generic_name(ctx.lab, ctx.category, exclude)
-    if g.found:
-        return _fin(_res("generic_name", "PASS", hit=g.hit, detail=f"Matched '{g.keyword}'."), ctx, g.hit)
     name = ctx.ai_fields.get("product_name")
     span = locate_snippet(ctx.lab, name) if name else None
-    if span and not (ctx.entity and ctx.entity.name.strip().lower() == name.strip().lower()):
+    # A product name the AI read from the label (and that is verifiably printed there) beats a loose keyword match:
+    # "oil" inside "Linseed Oil" is an ingredient, "Gel" in the title is the product.
+    if span and not (ctx.entity and ctx.entity.name.strip().lower() == name.strip().lower()) \
+            and not (g.found and g.keyword == "an 'Item' / 'Product' line"):
         hit = ctx.lab.hit(*span)
         return _fin(_res("generic_name", "PASS", hit=hit, detail="The AI reader identified this as the product name and "
                          "it is printed on the label (verified against the transcription)."), ctx, hit)
+    if g.found:
+        return _fin(_res("generic_name", "PASS", hit=g.hit, detail=f"Matched '{g.keyword}'."), ctx, g.hit)
     if ctx.category in STATIONERY_CATEGORIES and ctx.pages:
         return _res("generic_name", "REVIEW", "LOW_CONFIDENCE", None, sub_case="PRODUCT_TYPE_IMPLIED_ONLY",
                     evidence=ev("Product information", ctx.pages.hit),
@@ -377,8 +380,12 @@ def check_mfg_date(ctx: Ctx) -> FieldResult:
             return _absent(ctx, "mfg_date", "Only an expiry / best-before date was found.",
                            sub_case="ONLY_EXPIRY_DATE")
         return _absent(ctx, "mfg_date", "No month + year of manufacture or packing found.")
-    note = None if d.near_keyword else "Date found but no Mfg/Pkd wording next to it; it could be another date."
-    return _fin(_res("mfg_date", "PASS", hit=d.hit, detail=note), ctx, d.hit)
+    if not d.near_keyword:
+        return _res("mfg_date", "REVIEW", "LOW_CONFIDENCE", d.hit, sub_case="DATE_WITHOUT_MFG_WORDING",
+                    detail="A date was found but there is no 'Mfg / Mfd / Pkd' wording next to it, so it could be "
+                           "another date (batch, expiry, a printed source note). A person should confirm it is the "
+                           "manufacture or packing month and year.")
+    return _fin(_res("mfg_date", "PASS", hit=d.hit), ctx, d.hit)
 
 
 def check_mrp(ctx: Ctx) -> FieldResult:

@@ -1,5 +1,43 @@
 # Changelog
 
+## 2.13
+
+- **Deployment to Azure Container Apps** (free with Azure for Students): `Dockerfile`, `.dockerignore`,
+  `scripts/warm_models.py` (bakes PaddleOCR + EasyOCR models into the image), `deploy-azure.ps1` (one command: builds
+  in Azure, copies `.env` with secret values stored as Container Apps secrets, sets `APP_URL` so reset links work on
+  phones, 2 CPU / 4 GiB, scales to zero) and `DEPLOY.md` (steps, checks, demo-day tip, logs, teardown).
+  Azure for Students blocks building images in Azure ("ACR Tasks ... not permitted"), so the image is built by
+  GitHub Actions (`.github/workflows/docker-image.yml`, pushed to ghcr.io) and `deploy-azure.ps1 -Image ...` only
+  runs it (no Azure registry, no registry cost).
+- Site text says "OCR" instead of "EasyOCR"; the OCR card shows the engine actually used on hover.
+
+## 2.12
+
+- **Green theme** (team's new colours, light and dark) and **new logos**: `static/logo-light.png` / `logo-dark.png` (+ icon-only `logo-mark-light/dark.png` for phones). The logo in the top bar and the footer swaps with the theme button and follows the system theme before a choice is made. Old `logo.png` / `logo-mark.png` removed; favicon redrawn from the new icon. The browser bar colour (`theme-color`) is green too.
+- Dark theme: filled buttons use a lighter green (`--btn`) so they stand out from the dark cards (before, button and card were almost the same colour).
+- **Optional recovery email + "Forgot password?".** Sign-up has a new optional email box ("Email (optional) · if you forget your password"). The login popup now has separate Log in / Sign up / Forgot password / Set new password views. "Forgot password?" takes the mobile number or the recovery email and emails a reset link (`/?reset=...`). The link works once (it is tied to the current password hash) and for 30 minutes; it logs the user in after the new password is saved. The answer is always the same and comes back at once, so the form cannot reveal which numbers have accounts; at most one email per account per minute.
+- Email is sent through **Brevo** (free plan, HTTP API: `BREVO_API_KEY`, `MAIL_FROM`) or, if no Brevo key is set, through **SMTP** (e.g. Gmail + app password). Without either, the "Forgot password?" link is hidden. `APP_URL` sets the address used in the link when deployed.
+- Run the new last block of `supabase/schema.sql` (adds `users.email`, unique). Until then logins keep working and `/api/db-test` says to re-run the schema.
+- New `app/recovery.py`, `app/mailer.py`, `tests/test_recovery.py`; endpoints `POST /api/auth/forgot`, `POST /api/auth/reset`; `/api/auth/me` has `reset: true/false`. Not run against real Brevo/Gmail or a real Supabase project by the build environment.
+
+## 2.11
+
+- Login / sign-up now lives in the top bar (Log in / Log out button, popup with a Show / Hide password button), visible while scrolling. `.env.example` has paste-ready placeholders for Supabase and `AUTH_SECRET`; `RUN_COMMANDS.md` has the run steps.
+
+- **Accounts (phone + password) and per-user history.** Sign up / log in on the scanner page; a signed-in user's last 10 photo checks are saved in Supabase and shown under "Recent checks" (older ones are deleted automatically). Checking without signing in still works; it is just not saved, and nobody can list or open anyone else's scans. No SMS code yet (so numbers are not verified); passwords are PBKDF2-hashed, sessions are signed 30-day tokens (`AUTH_SECRET` in `.env`). Run the new block at the bottom of `supabase/schema.sql` once. Not tried against a real Supabase project or browser by the build environment.
+
+- **Supabase check:** `GET /api/db-test` tests the URL, key, `scans` table and storage bucket and says exactly what to fix. `schema.sql` and the README now have a step-by-step set-up. Not run against a real Supabase project (no internet in the build environment).
+
+- **Light / dark theme button** in the top bar (sun / moon). The page follows your system theme at first; your choice is remembered in the browser.
+- **Business name** no longer keeps address labels such as "Regd. Office:" or "Address:" (all three places a name is found).
+
+- "OCR unavailable" now prints its reason in the server terminal.
+
+- PaddleOCR on Windows: oneDNN is switched off by default (`PADDLE_MKLDNN=false`) because PaddlePaddle 3.x crashes with "ConvertPirAttribute2RuntimeAttribute not support" otherwise.
+
+- **PaddleOCR as an optional OCR engine.** Set `OCR_ENGINE=paddleocr` in `.env` (default `easyocr`). PaddleOCR is now part of `requirements.txt`, so one install command is enough. The adapter (`app/ocr_paddle.py`) understands both PaddleOCR 2.x and 3.x results and returns the same tokens, so layout, fusion and the rules are unchanged. If PaddleOCR is missing or fails, the scan falls back to EasyOCR and the report says so (`OCR_ENGINE_FALLBACK=false` turns the fallback off). `/health` shows `ocr_engine`.
+- Includes the earlier Volini-label fixes: "Manufactured in India by", business name taken from after the role words, audit/edition dates ignored, an unlabelled date goes to review, product name "Gel" preferred over a loose keyword, and a notice when the product looks like a medicine.
+
 ## 2.10
 
 - The AI-quoted fields now also cover **MRP (with tax wording)**, **manufacture date** and **manufacturer block**, besides product name and net quantity. Each quote is checked against the transcription (it must be printed there) and re-read with the rules' own finders; it is used only when the pattern finder found nothing, or a clearly more complete answer (same amount for MRP). A field located this way says so in its detail line.

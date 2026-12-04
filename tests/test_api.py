@@ -137,3 +137,39 @@ def test_scan_needs_at_least_one_photo(monkeypatch):
     _fake_scan(monkeypatch, {})
     r = client.post("/api/scan", data={"category": "other"})
     assert r.status_code == 422
+
+
+# ------------------------------------------------------------------ recovery email / password reset endpoints
+def _accounts_on(monkeypatch, mail=True):
+    from app import config
+    monkeypatch.setattr(config, "SUPABASE_URL", "https://abc.supabase.co")
+    monkeypatch.setattr(config, "SUPABASE_SERVICE_KEY", "service-key")
+    monkeypatch.setattr(config, "BREVO_API_KEY", "k" if mail else "")
+    monkeypatch.setattr(config, "SMTP_HOST", "")
+    monkeypatch.setattr(config, "MAIL_FROM", "team@example.com" if mail else "")
+
+
+def test_me_reports_reset(monkeypatch):
+    _accounts_on(monkeypatch)
+    assert client.get("/api/auth/me").json()["reset"] is True
+    _accounts_on(monkeypatch, mail=False)
+    assert client.get("/api/auth/me").json()["reset"] is False
+
+
+def test_forgot_needs_mail_and_never_reveals_accounts(monkeypatch):
+    from app import recovery
+    _accounts_on(monkeypatch, mail=False)
+    assert client.post("/api/auth/forgot", json={"who": "9876543210"}).status_code == 503
+    _accounts_on(monkeypatch)
+    seen = []
+    monkeypatch.setattr(recovery, "request_reset", lambda who, base: seen.append(who))
+    r = client.post("/api/auth/forgot", json={"who": "9876543210"})
+    assert r.status_code == 200 and r.json()["message"] == recovery.SENT_MESSAGE
+
+
+def test_reset_bad_link_and_signup_bad_email(monkeypatch):
+    _accounts_on(monkeypatch)
+    r = client.post("/api/auth/reset", json={"token": "garbage", "password": "long-enough-1"})
+    assert r.status_code == 400 and "expired" in r.json()["detail"]
+    r = client.post("/api/auth/signup", json={"phone": "9876543210", "password": "long-enough-1", "email": "nope"})
+    assert r.status_code == 422

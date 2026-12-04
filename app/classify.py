@@ -27,6 +27,7 @@ class Classification:
     suggestion: Optional[str] = None
     evidence: List[str] = field(default_factory=list)
     candidates: List[Tuple[str, float]] = field(default_factory=list)
+    notice: Optional[str] = None  # a heads-up for the user (for example: this looks like a medicine)
 
     def as_dict(self) -> dict:
         return {
@@ -34,6 +35,7 @@ class Classification:
             "confidence": None if self.confidence is None else round(self.confidence, 2),
             "requested": self.requested, "suggestion": self.suggestion, "evidence": self.evidence,
             "candidates": [{"category": c, "score": round(s, 2)} for c, s in self.candidates[:4]],
+            "notice": self.notice,
         }
 
 
@@ -80,7 +82,28 @@ class CategoryHint:
         return bool(CATEGORY_INFO.get(self.category, {}).get("inferable")) and self.confidence >= config.MIN_CATEGORY_CONF
 
 
+_DRUG_SIGNS = [
+    r"\bmfg\.?\s*lic", r"\bcomposition\b", r"\b\d+(?:\.\d+)?\s*%\s*w\s*/\s*[wv]\b", r"\b(?:i\.?p\.?|b\.?p\.?|u\.?s\.?p\.?)\s*\d*\s*(?:\.{2,}|\d)",
+    r"\bnot\s+for\s+veterinary\s+use", r"\bfor\s+external\s+use\s+only", r"\bconsult\s+(?:your|a)\s+(?:doctor|physician)",
+    r"\bschedule\s+[hxg]\b", r"\bprescription\b", r"\bexcipients?\b", r"\bdosage\b",
+]
+
+
+def looks_like_drug(text: str) -> bool:
+    return sum(1 for p in _DRUG_SIGNS if re.search(p, text, re.I)) >= 2
+
+
 def classify(text: str, requested: str = "auto", hint: Optional[CategoryHint] = None) -> Classification:
+    cls = _classify(text, requested, hint)
+    if cls.category != "scheduled_drug" and looks_like_drug(text):
+        cls.notice = ("This looks like a medicine (composition, licence number or 'for external use' wording). If it is "
+                      "a scheduled drug formulation governed by the Drugs (Price Control) Order, choose 'Scheduled "
+                      "drug formulation' yourself: such products may be exempt from these declarations. PackCheck "
+                      "never assumes an exemption.")
+    return cls
+
+
+def _classify(text: str, requested: str = "auto", hint: Optional[CategoryHint] = None) -> Classification:
     scores = score_categories(text)
     top = scores[0] if scores else None
     cands = [(c, s) for c, s, _ in scores]

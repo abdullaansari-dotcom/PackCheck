@@ -100,7 +100,7 @@ GENERAL_GENERIC_WORDS = [
     "soap", "shampoo", "detergent", "toothpaste", "cream", "lotion", "powder", "noodles", "pasta",
     "masala", "spice", "snack", "chips", "namkeen", "chocolate", "candy", "sauce", "ketchup", "jam",
     "pickle", "dal", "pulses", "egg", "fruit", "vegetable", "wheat", "mustard", "sunflower", "coconut", "honey",
-    "cereal", "oats", "cornflakes", "bread", "cake", "paneer", "tissue", "napkin", "wipes", "diaper", "bhujia", "sev", "mixture", "chivda", "papad", "wafers", "sweets",
+    "cereal", "oats", "cornflakes", "bread", "cake", "paneer", "tissue", "napkin", "wipes", "diaper", "gel", "ointment", "balm", "spray", "tablet", "capsule", "syrup", "drops", "lotion", "liquid", "bhujia", "sev", "mixture", "chivda", "papad", "wafers", "sweets",
     "notebook", "note book", "exercise book", "drawing book", "sketch book", "textbook", "text book",
     "register", "diary", "writing pad", "notepad", "note pad", "towel", "bedsheet", "bed sheet",
 ]

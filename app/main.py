@@ -2,20 +2,21 @@ import json
 import logging
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, db, vision
+from . import auth, config, db, recovery, vision
 from .data import CATEGORIES, CATEGORY_INFO, CATEGORY_KEYS, LEGAL_QUESTIONS
 from .engine import analyze_text
 from .models import ScanResult, TextCheckRequest
+from pydantic import BaseModel
 from .rules import RULES
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("packcheck.api")
-app = FastAPI(title="PackCheck", version="2.10.0",
+app = FastAPI(title="PackCheck", version="2.13.0",
               description="Label compliance checker for the Legal Metrology (Packaged Commodities) Rules, 2011")
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
 app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
@@ -31,9 +32,13 @@ def _warm_up_ocr():
     def go():
         try:
             from .ocr import _get_reader, secondary_enabled
-            _get_reader("primary")
-            if secondary_enabled() and not config.HYBRID_OCR_MAX_SIDE:
-                _get_reader("secondary")
+            if config.OCR_ENGINE == "paddleocr":
+                from .ocr_paddle import get_engine
+                get_engine()
+            else:
+                _get_reader("primary")
+                if secondary_enabled() and not config.HYBRID_OCR_MAX_SIDE:
+                    _get_reader("secondary")
             log.info("OCR models loaded")
         except Exception as e:  # OCR may be missing on purpose (AI-only use)
             log.info("OCR warm-up skipped: %s", e)
@@ -60,7 +65,7 @@ def index():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "supabase": config.supabase_enabled(), "ocr_langs": config.OCR_LANGS,
+    return {"status": "ok", "supabase": config.supabase_enabled(), "ocr_engine": config.OCR_ENGINE, "ocr_langs": config.OCR_LANGS,
             "reader": config.READER_MODE, "vision": vision.status()}
 
 
@@ -111,7 +116,7 @@ def check_text(req: TextCheckRequest):
     if not req.text.strip():
         raise HTTPException(422, "text is empty")
     result = analyze_text(req.text, req.category, pack_type)
-    result.scan_id = db.save_scan(result)
+    result.scan_id = None  # pasted-text checks are not kept in history
     return result
 
 
@@ -123,6 +128,7 @@ def scan(
     category: str = Form("auto"),
     pack_type: Optional[str] = Form(None),
     reader: Optional[str] = Form(None),
+    authorization: Optional[str] = Header(None),
 ):
     """Photo in, compliance report out: AI vision reader and/or EasyOCR -> layout -> extract -> classify -> rules.
 
@@ -176,18 +182,124 @@ def scan(
     except Exception:  # never let an OCR/CV failure crash the server
         log.exception("scan failed")
         raise HTTPException(500, "The image could not be processed. Try another photo; the error was logged.")
-    result.scan_id = db.save_scan(result, data, uploads[0][1].content_type)
+    result.scan_id = db.save_scan(result, data, uploads[0][1].content_type, _uid(authorization))
     return result
 
 
+@app.get("/api/db-test")
+def db_test():
+    """Checks the Supabase set-up (URL, key, table, storage bucket) and says what to fix."""
+    return db.check()
+
+
+def _uid(authorization: Optional[str]) -> Optional[str]:
+    token = (authorization or "").removeprefix("Bearer ").strip()
+    return auth.user_from_token(token) if token else None
+
+
+class Credentials(BaseModel):
+    phone: str
+    password: str
+    email: Optional[str] = None  # optional recovery email, used only at signup
+
+
+class ForgotRequest(BaseModel):
+    who: str  # phone number or recovery email
+
+
+class ResetRequest(BaseModel):
+    token: str
+    password: str
+
+
+def _session(user: dict) -> dict:
+    return {"token": auth.make_token(user["id"]), "phone": user["phone"]}
+
+
+def _need_db():
+    if not config.supabase_enabled():
+        raise HTTPException(503, "Accounts need Supabase (set SUPABASE_URL and SUPABASE_SERVICE_KEY).")
+
+
+@app.post("/api/auth/signup")
+def signup(c: Credentials):
+    _need_db()
+    phone = auth.normalize_phone(c.phone)
+    if not phone:
+        raise HTTPException(422, "Enter a 10-digit Indian mobile number.")
+    if len(c.password) < 8:
+        raise HTTPException(422, "Password must be at least 8 characters.")
+    try:
+        email = auth.normalize_email(c.email)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    try:
+        if db.get_user_by_phone(phone):
+            raise HTTPException(409, "This number already has an account. Log in instead.")
+        if email and db.get_user_by_email(email):
+            raise HTTPException(409, "This email is already used by another account.")
+        return _session(db.create_user(phone, auth.hash_password(c.password), email))
+    except HTTPException:
+        raise
+    except Exception:
+        log.exception("signup failed")
+        raise HTTPException(502, "Could not create the account right now. Is the users table created (schema.sql)?")
+
+
+@app.post("/api/auth/login")
+def login(c: Credentials):
+    _need_db()
+    phone = auth.normalize_phone(c.phone)
+    try:
+        user = db.get_user_by_phone(phone) if phone else None
+    except Exception:
+        log.exception("login failed")
+        raise HTTPException(502, "Could not reach the account database.")
+    if not user or not auth.verify_password(c.password, user["pw_hash"]):
+        raise HTTPException(401, "Wrong number or password.")
+    return _session(user)
+
+
+@app.get("/api/auth/me")
+def me(authorization: Optional[str] = Header(None)):
+    return {"signed_in": _uid(authorization) is not None, "accounts": config.supabase_enabled(),
+            "reset": config.supabase_enabled() and config.mail_enabled()}
+
+
+@app.post("/api/auth/forgot")
+def forgot(f: ForgotRequest, request: Request):
+    """Emails a reset link. Same answer whether or not the account exists."""
+    _need_db()
+    if not config.mail_enabled():
+        raise HTTPException(503, "Password reset by email is not set up on this server.")
+    # Sent in the background: the answer comes back at once and takes the same time whether or not the account exists.
+    import threading
+    threading.Thread(target=recovery.request_reset, args=(f.who, str(request.base_url)), daemon=True).start()
+    return {"ok": True, "message": recovery.SENT_MESSAGE}
+
+
+@app.post("/api/auth/reset")
+def reset(r: ResetRequest):
+    _need_db()
+    try:
+        return _session(recovery.reset_password(r.token, r.password))
+    except recovery.ResetError as e:
+        raise HTTPException(400, str(e))
+    except Exception:
+        log.exception("password reset failed")
+        raise HTTPException(502, "Could not reach the account database.")
+
+
 @app.get("/api/history")
-def history(limit: int = 20):
-    return {"enabled": config.supabase_enabled(), "scans": db.list_scans(max(1, min(limit, 100)))}
+def history(authorization: Optional[str] = Header(None)):
+    uid = _uid(authorization)
+    return {"enabled": config.supabase_enabled(), "signed_in": uid is not None,
+            "scans": db.list_scans(config.HISTORY_LIMIT, uid)}
 
 
 @app.get("/api/scans/{scan_id}", response_model=ScanResult)
-def get_scan(scan_id: str):
-    row = db.get_scan(scan_id)
+def get_scan(scan_id: str, authorization: Optional[str] = Header(None)):
+    row = db.get_scan(scan_id, _uid(authorization))
     if not row:
         raise HTTPException(404, "Scan not found (or Supabase is not configured).")
     return row

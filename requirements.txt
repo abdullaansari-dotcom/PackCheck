@@ -7,4 +7,7 @@ python-dotenv>=1.0
 numpy>=1.26
 opencv-python-headless>=4.9
 easyocr>=1.7
+# PaddleOCR (used when OCR_ENGINE=paddleocr in .env). Python 3.9-3.12, 64-bit.
+paddlepaddle>=3.0,<4
+paddleocr>=3.0,<4
 pytest>=8.0

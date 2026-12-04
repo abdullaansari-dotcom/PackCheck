@@ -23,6 +23,13 @@ def _bool(name: str, default: bool) -> bool:
 
 OCR_LANGS = [s.strip() for s in os.getenv("OCR_LANGS", "en,hi").split(",") if s.strip()]
 OCR_GPU = _bool("OCR_GPU", False)
+# Which OCR engine reads the label: "easyocr" (default) or "paddleocr" (installed by requirements.txt).
+OCR_ENGINE = os.getenv("OCR_ENGINE", "easyocr").strip().lower() or "easyocr"
+# If PaddleOCR is selected but missing/failing, fall back to EasyOCR (noted on the result) instead of failing the scan.
+OCR_ENGINE_FALLBACK = _bool("OCR_ENGINE_FALLBACK", True)
+# oneDNN speed-up for PaddlePaddle on CPU. Off by default: it crashes on many Windows machines.
+PADDLE_MKLDNN = _bool("PADDLE_MKLDNN", False)
+PADDLE_LANG = os.getenv("PADDLE_LANG", "en").strip() or "en"
 # Hindi (or any non-English language in OCR_LANGS) is read by a *secondary* recogniser on the
 # same boxes; English is always the primary reading. See app/ocr.py.
 OCR_SECONDARY_SCRIPT = _bool("OCR_SECONDARY_SCRIPT", True)
@@ -69,6 +76,23 @@ AI_DISAGREEMENT_CONF = _float("AI_DISAGREEMENT_CONF", 0.70)
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_KEY", "")
+# Signs login tokens. Any long random text; if empty the Supabase key is used.
+AUTH_SECRET = os.getenv("AUTH_SECRET", "")
+HISTORY_LIMIT = 10
+
+# --- Password-reset emails (optional) ---------------------------------------------------------------
+# Brevo (free plan, HTTP API) is preferred because some free hosts block SMTP. SMTP (e.g. Gmail + app password)
+# is used only when no Brevo key is set. With neither, "Forgot password?" is hidden in the UI.
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
+SMTP_PORT = int(_float("SMTP_PORT", 587))
+SMTP_USER = os.getenv("SMTP_USER", "").strip()
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
+MAIL_FROM = os.getenv("MAIL_FROM", "").strip() or SMTP_USER   # must be a sender verified with your provider
+MAIL_FROM_NAME = os.getenv("MAIL_FROM_NAME", "PackCheck").strip() or "PackCheck"
+# Public address of the site, used in the reset link (e.g. https://packcheck.vercel.app). Empty = the address
+# the request came in on, which is right for local use and for a single-server deployment.
+APP_URL = os.getenv("APP_URL", "").strip().rstrip("/")
 SUPABASE_BUCKET = os.getenv("SUPABASE_BUCKET", "label-images")
 
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
@@ -76,3 +100,7 @@ CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if 
 
 def supabase_enabled() -> bool:
     return bool(SUPABASE_URL and SUPABASE_SERVICE_KEY)
+
+
+def mail_enabled() -> bool:
+    return bool(MAIL_FROM and (BREVO_API_KEY or SMTP_HOST))

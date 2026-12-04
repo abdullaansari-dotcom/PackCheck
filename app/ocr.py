@@ -153,6 +153,26 @@ def _recognize(gray: np.ndarray, lean: bool = False) -> List[Token]:
     return tokens
 
 
+def _engine_choice() -> str:
+    return "paddleocr" if config.OCR_ENGINE == "paddleocr" else "easyocr"
+
+
+def _recognize_with_engine(gray: np.ndarray, lean: bool, notes: List[str]) -> Tuple[List[Token], List[str]]:
+    """Run the configured engine; on PaddleOCR trouble fall back to EasyOCR (if allowed) and say so."""
+    if _engine_choice() == "paddleocr":
+        from . import ocr_paddle
+        try:
+            return ocr_paddle.recognize(gray), ["paddleocr"]
+        except OcrUnavailable as e:
+            if not config.OCR_ENGINE_FALLBACK:
+                raise
+            msg = f"PaddleOCR unavailable, EasyOCR used instead ({e})"
+            if msg not in notes:
+                notes.append(msg)
+                log.warning(msg)
+    return _recognize(gray, lean), ["easyocr-en"] + (["easyocr-hi"] if secondary_enabled() and not lean else [])
+
+
 def read_tokens(gray: np.ndarray, separators: Sequence[Separator] = (), lean: bool = False) -> OcrResult:
     """Full OCR pass on a preprocessed grayscale image, with one controlled fallback variant.
 
@@ -160,14 +180,16 @@ def read_tokens(gray: np.ndarray, separators: Sequence[Separator] = (), lean: bo
     OCR is then only the second opinion and the source of box positions, so it can be much faster."""
     from .preprocess import variants
 
-    tokens = [t for t in _recognize(gray, lean) if t.conf >= config.MIN_TOKEN_CONF]
+    notes: List[str] = []
+    raw, engines = _recognize_with_engine(gray, lean, notes)
+    tokens = [t for t in raw if t.conf >= config.MIN_TOKEN_CONF]
     res = OcrResult(tokens, build_lines(tokens, separators), list(separators), (gray.shape[1], gray.shape[0]),
-                    engines=["easyocr-en"] + (["easyocr-hi"] if secondary_enabled() and not lean else []))
+                    engines=engines, notes=notes)
     if not lean and config.OCR_FALLBACK_VARIANTS and (not tokens or res.mean_conf < config.MIN_OVERALL_CONF + 0.1):
         for name, img in variants(gray).items():
-            alt_tokens = [t for t in _recognize(img) if t.conf >= config.MIN_TOKEN_CONF]
+            alt_tokens = [t for t in _recognize_with_engine(img, False, notes)[0] if t.conf >= config.MIN_TOKEN_CONF]
             alt = OcrResult(alt_tokens, build_lines(alt_tokens, separators), list(separators),
-                            (gray.shape[1], gray.shape[0]), name, res.engines)
+                            (gray.shape[1], gray.shape[0]), name, res.engines, list(notes))
             # better = higher confidence without losing a meaningful amount of text
             if alt.tokens and alt.mean_conf > res.mean_conf + 0.05 and \
                     sum(len(t.text) for t in alt.tokens) >= 0.8 * sum(len(t.text) for t in res.tokens):

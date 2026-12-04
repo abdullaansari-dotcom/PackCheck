@@ -63,10 +63,46 @@ If the AI service fails in hybrid mode the scan falls back to OCR and says so in
 Privacy: label photos are sent to the provider you choose. The key is read on the server only and is never
 returned by any endpoint (`/health` shows provider and model, not the key).
 
-## Supabase (optional)
+## OCR engine (optional PaddleOCR)
 
-1. Create a project, open **SQL editor**, paste and run `supabase/schema.sql`.
-2. Put `SUPABASE_URL` and the **service role** key in `.env`. Backend only. Never in frontend code, never in git.
+EasyOCR is the default. It is installed by `requirements.txt` (needs 64-bit Python 3.9-3.12). To use it, set `OCR_ENGINE=paddleocr` in `.env`, restart.
+The first scan downloads its models (internet needed once). If it is not installed or fails, EasyOCR is used and the
+report notes it. Hindi (second-script) arbitration is EasyOCR-only; PaddleOCR runs English (`PADDLE_LANG`).
+
+## Supabase (optional): saves every scan
+
+Without it the app works exactly the same, it just does not keep history.
+
+1. Go to supabase.com, sign in, **New project** (free plan). Pick a database password and the region nearest you; wait ~2 minutes.
+2. Open **SQL Editor > New query**, paste the whole of `supabase/schema.sql`, press **Run**. It creates the `scans` table and a private `label-images` storage bucket. Safe to run twice.
+3. Open **Project Settings > API**. Copy the **Project URL** (looks like `https://abcdxyz.supabase.co`) and the **service_role** secret key (not the anon / publishable key).
+4. In `.env` set:
+   ```
+   SUPABASE_URL=https://abcdxyz.supabase.co
+   SUPABASE_SERVICE_KEY=<the service_role key>
+   ```
+   No quotes, no spaces. The service key stays on the server only; never put it in `index.html`, GitHub or screenshots.
+5. Restart the server, then open `http://127.0.0.1:8000/api/db-test`. It must show `"ok": true`. If not, `"problem"` says exactly what to fix (wrong key, table missing, bucket missing, bad URL).
+6. Scan a label, then check **Table Editor > scans** in Supabase: the row is there. The page's "Recent checks" list also appears.
+
+### Accounts and history
+Run the **bottom block of `supabase/schema.sql`** once (creates `users`, adds `scans.user_id`). Optionally set `AUTH_SECRET` in `.env`. Then use **Sign up** on the scanner page (10-digit mobile number + password of 8+ characters). A signed-in user keeps the last 10 photo checks; without signing in the app works but saves nothing. There is no SMS verification yet.
+
+### Forgot password (optional recovery email)
+Sign-up has an optional email box. With it, "Forgot password?" in the login popup emails a reset link (works once, for 30 minutes). To turn it on:
+1. Run the **last block of `supabase/schema.sql`** once (adds the `email` column).
+2. Make a free account at **brevo.com**. Under **Senders, Domains & Dedicated IPs > Senders**, add and verify the address the emails come from (your Gmail is fine). Under **SMTP & API > API Keys**, create an API key.
+3. In `.env`: `BREVO_API_KEY=<key>` and `MAIL_FROM=<the verified sender address>`. Restart the server.
+4. When deployed, also set `APP_URL=https://your-site-address` so the link points to the live site.
+
+Without these settings the "Forgot password?" link is simply hidden. Gmail SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` with an app password) also works instead of Brevo, but some hosts block SMTP. Accounts made before the email box existed have no recovery email and cannot reset.
+
+If Supabase is down or misconfigured, scans still work; the error is only printed in the terminal.
+
+## Deploy (free)
+
+See **DEPLOY.md**: one command (`.\deploy-azure.ps1`) puts the whole app (website + API) on Azure Container Apps,
+free with Azure for Students.
 
 ## API
 
@@ -78,6 +114,7 @@ returned by any endpoint (`/health` shows provider and model, not the key).
 | GET | `/api/rules` | rule registry (references, limitations) and open legal questions |
 | GET | `/api/samples` | demo labels |
 | GET | `/api/history`, `/api/scans/{id}` | logged scans (needs Supabase) |
+| POST | `/api/auth/forgot`, `/api/auth/reset` | email a reset link; set a new password from it |
 
 Per-field output (superset of the rulebook schema; older fields unchanged):
 
