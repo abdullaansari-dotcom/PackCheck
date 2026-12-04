@@ -68,7 +68,10 @@ $url = "https://$fqdn"
 
 # ---- settings: secret values go into Container Apps secrets, the rest into plain env vars ----------------
 $secretKeys = @("SUPABASE_SERVICE_KEY", "AUTH_SECRET", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "BREVO_API_KEY", "SMTP_PASSWORD")
-$envVars["APP_URL"] = $url                 # reset links point at the live site, not localhost
+# Reset links must point at the live site. Keep an APP_URL from .env if it is a public address (e.g. the
+# Cloudflare Worker / your own domain); otherwise use the Azure address.
+if (-not $envVars.Contains("APP_URL") -or $envVars["APP_URL"] -match "localhost|127\.0\.0\.1") { $envVars["APP_URL"] = $url }
+$url = $envVars["APP_URL"]
 $envVars["OCR_WARMUP"] = "true"            # load OCR models right after start, not on the first scan
 if (-not $envVars.Contains("OCR_ENGINE")) { $envVars["OCR_ENGINE"] = "paddleocr" }
 
@@ -85,10 +88,11 @@ foreach ($k in $envVars.Keys) {
 if ($secretArgs.Count) { RunAz containerapp secret set -n $AppName -g $ResourceGroup --secrets @secretArgs -o none }
 
 # 2 CPU / 4 GiB for the OCR models; 0 replicas when idle (no cost), at most 1 (history and models live in it).
-# A new revision suffix makes Azure pull the newest :latest image every time this runs.
-$suffix = "r" + (Get-Date -Format "MMddHHmmss")
+# DEPLOYED_AT changes every run, so Azure always makes a new revision and pulls the newest :latest image.
+# (A revision suffix would do the same, but "Express" environments reject it.)
+$envArgs += "DEPLOYED_AT=$(Get-Date -Format 'yyyyMMddHHmmss')"
 RunAz containerapp update -n $AppName -g $ResourceGroup --image $Image --cpu $Cpu --memory $Memory `
-    --min-replicas 0 --max-replicas 1 --revision-suffix $suffix --set-env-vars @envArgs -o none
+    --min-replicas 0 --max-replicas 1 --set-env-vars @envArgs -o none
 
 Write-Host ""
 Write-Host "Deployed: $url" -ForegroundColor Green
